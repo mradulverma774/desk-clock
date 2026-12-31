@@ -124,7 +124,7 @@ body:not(.clean) #hint{display:none}
 #glow[data-k]{display:block}
 #glow[data-k=match]{background:conic-gradient(from var(--turn),var(--ac,#dcd2f0),transparent 30%,var(--ac,#dcd2f0) 50%,transparent 80%,var(--ac,#dcd2f0))}
 #viz{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
-#glow[data-k=bars],#glow[data-k=dots],#glow[data-k=wave]{display:none}
+#glow[data-k=bars],#glow[data-k=dots],#glow[data-k=wave],#glow[data-k=comet],#glow[data-k=neon],#glow[data-k=aurora],#glow[data-k=spark],#glow[data-k=double]{display:none}
 </style>
 </head>
 <body>
@@ -147,7 +147,7 @@ body:not(.clean) #hint{display:none}
 <div id="moods" class="row">Modes</div>
 <video id="vb" muted loop playsinline hidden></video>
 <div id="vrow" class="row"><label>Video background <input type="file" id="vf" accept="video/*" style="max-width:13em"></label><button id="novid">Remove video</button></div>
-<div id="look" class="row"><label>Edge light <select id="edge" style="font:inherit;background:#222;color:#ddd;border-radius:8px"><option value="">Off</option><option value="rgb">Rainbow</option><option value="match">Clock colour</option><option value="bars">Music bars</option><option value="dots">Music dots</option><option value="wave">Music wave</option></select></label><label>Size <input type="range" id="size" min="50" max="140" value="100"></label><label>Brightness <input type="range" id="bri" min="20" max="150" value="100"></label></div>
+<div id="look" class="row"><label>Edge light <select id="edge" style="font:inherit;background:#222;color:#ddd;border-radius:8px"><option value="">Off</option><option value="rgb">Rainbow</option><option value="match">Clock colour</option><option value="bars">Music bars</option><option value="dots">Music dots</option><option value="wave">Music wave</option><option value="comet">Comet</option><option value="neon">Neon pulse</option><option value="aurora">Aurora</option><option value="spark">Sparkle</option><option value="double">Double wave</option></select></label><label>Size <input type="range" id="size" min="50" max="140" value="100"></label><label>Brightness <input type="range" id="bri" min="20" max="150" value="100"></label></div>
 <div id="music" class="row"><label>Music link <input type="url" id="ml2" placeholder="Paste Spotify or Apple Music link"></label><a id="mopen" target="_blank" rel="noopener" hidden></a><iframe id="sp" title="Spotify player" hidden width="100%" height="152" style="border:0;border-radius:12px" allow="autoplay; encrypted-media; fullscreen"></iframe></div>
 <div id="glow"></div>
 <canvas id="viz"></canvas>
@@ -322,14 +322,25 @@ try{const m=localStorage.getItem('clockMusic');if(m){$('ml2').value=m;music(m)}}
 const edge=v=>{$('edge').value=v;if(v)$('glow').dataset.k=v;else delete $('glow').dataset.k};
 $('edge').onchange=e=>{edge(e.target.value);try{localStorage.setItem('clockEdge',e.target.value)}catch(x){}};
 try{edge(localStorage.getItem('clockEdge')||'')}catch(x){}
-let an,freq;
-function viz(t){requestAnimationFrame(viz);const c=$('viz'),k=$('edge').value,W=innerWidth,H=innerHeight,x=c.getContext('2d');if(c.width!==W||c.height!==H){c.width=W;c.height=H}x.clearRect(0,0,W,H);if(!['bars','dots','wave'].includes(k))return;
+let an,freq,lv=[];
+function viz(t){requestAnimationFrame(viz);const c=$('viz'),k=$('edge').value,W=innerWidth,H=innerHeight,x=c.getContext('2d');if(c.width!==W||c.height!==H){c.width=W;c.height=H}x.clearRect(0,0,W,H);if(!['bars','dots','wave','comet','neon','aurora','spark','double'].includes(k))return;
 let live=false;if(rc&&og&&rc.state==='running'){if(!an){an=rc.createAnalyser();an.fftSize=256;freq=new Uint8Array(an.frequencyBinCount);og.connect(an)}an.getByteFrequencyData(freq);live=freq.some(v=>v>0)}
-const P=2*(W+H),N=Math.round(P/14),pts=[];
-for(let i=0;i<N;i++){const d=i/N*P;let X,Y,nx=0,ny=0;if(d<W){X=d;Y=0;ny=1}else if(d<W+H){X=W;Y=d-W;nx=-1}else if(d<2*W+H){X=W-(d-W-H);Y=H;ny=-1}else{X=0;Y=H-(d-2*W-H);nx=1}
-const beat=Math.pow(Math.max(0,Math.sin(t/1000*Math.PI*2)),8),v=live?freq[Math.abs((i%64)-32)*2]/255:Math.abs(Math.sin(i*.35+t/230)*Math.sin(i*.11-t/410))*(.55+beat*.45),h=4+v*34,col='hsl('+((i/N*360+t/30)%360)+',95%,62%)';
-x.strokeStyle=x.fillStyle=col;if(k==='bars'){x.lineWidth=6;x.lineCap='round';x.beginPath();x.moveTo(X+nx*3,Y+ny*3);x.lineTo(X+nx*h,Y+ny*h);x.stroke()}else if(k==='dots'){for(let j=4;j<=h;j+=9){x.beginPath();x.arc(X+nx*j,Y+ny*j,2.6,0,7);x.fill()}}else pts.push([X+nx*h,Y+ny*h,col])}
-if(k==='wave'){x.lineWidth=3;pts.forEach((q,i)=>{const r=pts[(i+1)%pts.length];x.strokeStyle=q[2];x.beginPath();x.moveTo(q[0],q[1]);x.lineTo(r[0],r[1]);x.stroke()})}}
+const R=Math.min(34,W/8,H/8),a=W-2*R,b=H-2*R,q=Math.PI*R/2,P=2*a+2*b+4*q,N=Math.round(P/9);if(lv.length!==N)lv=new Array(N).fill(0);
+const at=d=>{const seg=[[a,0],[q,1],[b,0],[q,1],[a,0],[q,1],[b,0],[q,1]];let n=0;while(d>seg[n][0]){d-=seg[n][0];n++}const side=n>>1;
+if(!seg[n][1])return[[R+d,0,0,1],[W,R+d,-1,0],[W-R-d,H,0,-1],[0,H-R-d,1,0]][side];
+const C=[[W-R,R],[W-R,H-R],[R,H-R],[R,R]][side],an0=-Math.PI/2+side*Math.PI/2+d/R,cs=Math.cos(an0),sn=Math.sin(an0);return[C[0]+cs*R,C[1]+sn*R,-cs,-sn]};
+const beat=Math.pow(Math.max(0,Math.sin(t/1000*Math.PI*2)),10),pts=[];
+for(let i=0;i<N;i++){const u=i/N*Math.PI*2,target=live?freq[Math.round(Math.abs(Math.sin(u*2))*44)]/255:(.5+.3*Math.sin(u*6+t/520)+.2*Math.sin(u*11-t/370))*(.45+.55*beat);lv[i]+=(Math.max(0,target)-lv[i])*.14;const p=at(i/N*P),h=3+lv[i]*22;pts.push([p[0]+p[2]*2,p[1]+p[3]*2,p[0]+p[2]*(2+h),p[1]+p[3]*(2+h)])}
+const ac0=getComputedStyle(document.body).getPropertyValue('--ac').trim()||'#dcd2f0',g=x.createConicGradient(t/2600,W/2,H/2);[[0,'#7c6cff'],[.25,'#35d0ff'],[.5,ac0],[.75,'#ff6fae'],[1,'#7c6cff']].forEach(([o,c])=>g.addColorStop(o,c));
+x.strokeStyle=x.fillStyle=g;x.lineCap='round';x.lineJoin='round';
+const E=pts.map(p=>[p[0],p[1],(p[2]-p[0]),(p[3]-p[1])]),ring=(off,w,al)=>{x.globalAlpha=al;x.lineWidth=w;x.beginPath();E.forEach((e,i)=>{const L=Math.hypot(e[2],e[3])||1,o=off(i),X=e[0]+e[2]/L*o,Y=e[1]+e[3]/L*o;i?x.lineTo(X,Y):x.moveTo(X,Y)});x.closePath();x.stroke()};
+if(k==='comet'){for(let c=0;c<3;c++){const head=Math.floor((t/9+c*N/3)%N);for(let j=0;j<60;j++){const e=E[(head-j+N)%N],f=E[(head-j-1+N)%N],a0=1-j/60;x.globalAlpha=a0;x.lineWidth=1+a0*7;x.beginPath();x.moveTo(e[0],e[1]);x.lineTo(f[0],f[1]);x.stroke()}}x.globalAlpha=1;return}
+if(k==='neon'){const br=.5+.5*Math.sin(t/700);[[30,.08],[18,.16],[9,.35],[3,1]].forEach(([w,al])=>ring(()=>0,w*(.7+br*.6),al));x.globalAlpha=1;return}
+if(k==='aurora'){for(let l=0;l<4;l++)ring(i=>8+l*5+10*Math.sin(i/N*Math.PI*2*(3+l)+t/(900+l*250)),22-l*3,.12);ring(()=>0,3,.7);x.globalAlpha=1;return}
+if(k==='spark'){ring(()=>0,2,.45);for(let i=0;i<N;i+=2){const tw=Math.pow(Math.max(0,Math.sin(t/420+i*12.9)),6);if(tw<.05)continue;const e=E[i],L=Math.hypot(e[2],e[3])||1,o=3+(i*7%19),X=e[0]+e[2]/L*o,Y=e[1]+e[3]/L*o,r=2+tw*5;x.globalAlpha=tw;x.lineWidth=1.4;x.beginPath();x.moveTo(X-r,Y);x.lineTo(X+r,Y);x.moveTo(X,Y-r);x.lineTo(X,Y+r);x.stroke()}x.globalAlpha=1;return}
+if(k==='double'){[1,-1].forEach(d=>{const off=i=>10+d*(4+lv[i]*9)*Math.sin(i/N*Math.PI*48+d*t/260);ring(off,9,.15);ring(off,2.2,.95)});x.globalAlpha=1;return}
+const draw1=(w,al)=>{x.globalAlpha=al;x.beginPath();if(k==='bars'){x.lineWidth=w;for(const p of pts){x.moveTo(p[0],p[1]);x.lineTo(p[2],p[3])}x.stroke()}else if(k==='dots'){for(const p of pts){x.moveTo(p[2]+w*.6,p[3]);x.arc(p[2],p[3],w*.6,0,7)}x.fill()}else{x.lineWidth=w;const m=(i)=>{const c=pts[i%N],d=pts[(i+1)%N];return[(c[2]+d[2])/2,(c[3]+d[3])/2]};x.moveTo(...m(0));for(let i=1;i<=N;i++){const c=pts[i%N];x.quadraticCurveTo(c[2],c[3],...m(i))}x.stroke()}};
+draw1(k==='wave'?12:8,.16);draw1(3,.95);x.globalAlpha=1}
 requestAnimationFrame(viz);
 const panel=document.createElement('div');panel.id='panel';const tabs=document.createElement('div');tabs.id='tabs';panel.appendChild(tabs);
 [['Clock',['modes','ctl','sec']],['Style',['faces','see','look','colors']],['Scene',['scenes','recent','pick','vrow','moods']],['Sound',['rain','music']]].forEach(([name,ids],i)=>{const pg=document.createElement('div');pg.className='page';pg.hidden=i>0;ids.forEach(id=>pg.appendChild($(id)));const t=document.createElement('button');t.textContent=name;t.setAttribute('aria-selected',i===0);t.onclick=()=>{panel.querySelectorAll('.page').forEach(q=>q.hidden=q!==pg);tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b===t));panel.scrollTop=0};tabs.appendChild(t);panel.appendChild(pg)});
